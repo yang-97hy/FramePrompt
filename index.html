@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FramePrompt — 一句话场景变成分镜表</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f6f3ec;--card:#fffdf7;--ink:#26221c;--mut:#7a7264;--acc:#b3542e;--line:#e4dccb}
+  @media(prefers-color-scheme:dark){:root{--bg:#171512;--card:#211e19;--ink:#efe9db;--mut:#a89d89;--acc:#e08a5a;--line:#38322a}}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  main{max-width:860px;margin:0 auto;padding:32px 18px 64px}
+  h1{font-size:34px;margin:0 0 6px}h1 span{color:var(--acc)}
+  .sub{color:var(--mut);margin:0 0 24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  label{display:block;font-size:13px;color:var(--mut);margin:0 0 6px}
+  textarea,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:inherit}
+  textarea{min-height:64px;resize:vertical}
+  .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.row>div{flex:1;min-width:180px}
+  button{cursor:pointer;border:0;border-radius:10px;padding:10px 18px;font:inherit;background:var(--acc);color:#fff}
+  button.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc);padding:6px 12px;font-size:14px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chips button{background:transparent;color:var(--mut);border:1px solid var(--line);padding:5px 12px;font-size:14px;border-radius:999px}
+  table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mut);font-size:13px}
+  pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;margin:8px 0}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:12px}.head h2{font-size:18px;margin:0}
+  footer{color:var(--mut);font-size:13px;text-align:center;margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Frame<span>Prompt</span></h1>
+  <p class="sub">把一句话场景或手绘分镜，变成可直接开拍的 10 秒四镜头分镜表，和中英文 AI 视频提示词。</p>
+  <section class="card">
+    <label for="scene">一句话场景</label>
+    <textarea id="scene">清晨的乡村院子里，少年端着簸箕喂鸡，阳光刚爬上土墙</textarea>
+    <div class="chips">
+      <button type="button" data-ex="清晨的乡村院子里，少年端着簸箕喂鸡，阳光刚爬上土墙">少年清晨 · 喂鸡</button>
+      <button type="button" data-ex="西藏老城的石板巷里，老人转着经筒慢慢走过，墙边挂着风干的辣椒">西藏 · 石板巷</button>
+      <button type="button" data-ex="海南渔村清晨，渔民把渔网拖上船，准备出海">海南渔村 · 出海</button>
+      <button type="button" data-ex="午后的校园走廊，学生抱着画板匆匆走过，窗光斜斜地打进来">校园走廊</button>
+    </div>
+    <div class="row">
+      <div><label for="style">风格</label>
+        <select id="style">
+          <option value="doc">纪录片默认（超写实 · 35mm 胶片感）</option>
+          <option value="morning">少年清晨写实</option>
+        </select></div>
+      <div style="flex:0 0 auto;align-self:flex-end"><button id="go" type="button">生成分镜</button></div>
+    </div>
+  </section>
+  <section class="card" id="out" hidden>
+    <div class="head"><h2>10 秒 · 四镜头分镜表</h2></div>
+    <table><thead><tr><th>镜号</th><th>时长</th><th>景别 / 运镜</th><th>画面与光影</th></tr></thead><tbody id="shots"></tbody></table>
+  </section>
+  <section class="card" id="prompts" hidden>
+    <div class="head"><h2>中文提示词</h2><button class="ghost" data-copy="zh" type="button">复制</button></div><pre id="zh"></pre>
+    <div class="head"><h2>English prompt</h2><button class="ghost" data-copy="en" type="button">Copy</button></div><pre id="en"></pre>
+    <div class="head"><h2>负面提示词</h2><button class="ghost" data-copy="neg" type="button">复制</button></div><pre id="neg"></pre>
+  </section>
+  <footer>FramePrompt · 为拍短片的同学而做 · 单文件网页，双击即可打开</footer>
+</main>
+<script>
+const STYLES={
+ doc:{zh:"超写实纪录片，电影级质感，35mm 胶片颗粒，自然光，真实色彩，浅景深，稳定器缓慢匀速推拉，无晃动、无变焦跳动，无字幕、无水印、无文字叠加，环境音为主、无旁白，16:9，24fps",
+      en:"ultra-realistic documentary, cinematic quality, 35mm film grain, natural light, true-to-life color, shallow depth of field, slow smooth gimbal push and pull, no shake, no zoom jumps, no subtitles, no watermark, no text overlay, ambient sound only, no voiceover, 16:9, 24fps"},
+ morning:{zh:"纪录片写实质感，清晨自然光，柔和的金色侧光，真实皮肤与衣物质感，浅景深，镜头稳定缓慢平移，人物中景到近景、物品特写，无字幕、无水印，16:9，24fps",
+      en:"documentary realism, early-morning natural light, soft golden side light, real skin and fabric texture, shallow depth of field, slow steady camera movement, medium to close shots of people, close-ups of objects, no subtitles, no watermark, 16:9, 24fps"}};
+const SHOTS=[
+ {t:"0–2.5s",cam:"全景 · 缓慢推近",desc:s=>"交代环境："+s+"。先让观众看清地点与时间，光线方向明确。"},
+ {t:"2.5–5s",cam:"中景 · 平稳横移",desc:s=>"人物进入画面并开始动作，围绕「"+s+"」展开，保留真实的生活痕迹与道具细节。"},
+ {t:"5–7.5s",cam:"近景 · 缓慢推近",desc:()=>"贴近人物手部与表情，动作放慢半拍，光影在脸上形成明暗层次。"},
+ {t:"7.5–10s",cam:"特写 · 缓慢拉远收尾",desc:()=>"落在最有代表性的物件或细节上，拉远留白，环境声收尾，不加旁白。"}];
+const $=id=>document.getElementById(id);
+document.querySelectorAll("[data-ex]").forEach(b=>b.onclick=()=>{$("scene").value=b.dataset.ex;generate();});
+document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText($(b.dataset.copy).textContent);const o=b.textContent;b.textContent="已复制 ✓";setTimeout(()=>b.textContent=o,1500);});
+function generate(){
+ const scene=$("scene").value.trim()||"清晨的乡村院子里，少年端着簸箕喂鸡";
+ const st=STYLES[$("style").value];
+ $("shots").innerHTML=SHOTS.map((s,i)=>"<tr><td>"+(i+1)+"</td><td>"+s.t+"</td><td>"+s.cam+"</td><td>"+s.desc(scene)+"</td></tr>").join("");
+ $("zh").textContent=scene+"。"+st.zh+"。共 4 个镜头：全景缓慢推近交代环境，中景平稳横移跟随人物动作，近景推近手部与表情，特写落在代表性物件上缓慢拉远收尾。";
+ $("en").textContent="Scene: "+scene+". "+st.en+". Four shots: wide shot slowly pushing in to establish the place, medium shot tracking the subject's action, close shot on hands and expression, final close-up on a signature object slowly pulling back.";
+ $("neg").textContent="字幕，水印，文字叠加，画面晃动，变焦跳动，过度磨皮，塑料感皮肤，变形的手，多余的手指，卡通感，低清晰度 / subtitles, watermark, text overlay, camera shake, zoom jump, plastic skin, deformed hands, extra fingers, cartoon look, low resolution";
+ $("out").hidden=$("prompts").hidden=false;
+}
+$("go").onclick=generate;generate();
+</script>
+</body>
+</html>
